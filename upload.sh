@@ -15,20 +15,27 @@ if [[ -z "$FILE" ]]; then
   exit 1
 fi
 
+# Ensure the file exists
+if [[ ! -f "$FILE" ]]; then
+  echo "File not found: $FILE"
+  exit 1
+fi
+
 # Prepare the headers
 AUTH_HEADER="Authorization: token ${GITHUB_TOKEN}"
 CONTENT_LENGTH_HEADER="Content-Length: $(stat -c%s "${FILE}")"
 CONTENT_TYPE_HEADER="Content-Type: ${FILE_TYPE}"
 
 # Build the Upload URL from the various pieces
-RELEASE_ID=$(jq --raw-output '.release.id' $GITHUB_EVENT_PATH)
-if [[ -z "${RELEASE_ID}" ]]; then
+RELEASE_ID=$(jq --raw-output '.release.id // empty' "$GITHUB_EVENT_PATH")
+if [[ -z "${RELEASE_ID}" ]] || [[ "${RELEASE_ID}" == "null" ]]; then
   echo "There was no release ID in the GitHub event. Are you using the release event type?"
   exit 1
 fi
 
-FILENAME=$(basename $FILE)
-UPLOAD_URL="https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets?name=${FILENAME}"
+FILENAME=$(basename "$FILE")
+ENCODED_FILENAME=$(jq -rn --arg name "$FILENAME" '$name|@uri')
+UPLOAD_URL="https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets?name=${ENCODED_FILENAME}"
 echo "$UPLOAD_URL"
 
 response=$(
@@ -46,14 +53,14 @@ curl \
 
 echo "${response}"
 
-ASSET_URL=$(echo ${response} | jq '.url')
-ASSET_ID=$(echo ${response} | jq '.id')
+ASSET_URL=$(echo "${response}" | jq --raw-output '.url')
+ASSET_ID=$(echo "${response}" | jq --raw-output '.id')
 
-if [[ -z "$ASSET_URL" ]] || [[ "$ASSET_URL" = null ]]; then
+if [[ -z "$ASSET_URL" ]] || [[ "$ASSET_URL" == "null" ]]; then
   echo "No asset URL in response."
   exit 1
 else
   echo "Got asset URL ${ASSET_URL}"
-  echo "::set-output name=asset-url::${ASSET_URL}"
-  echo "::set-output name=asset-id::${ASSET_ID}"
+  echo "asset-url=${ASSET_URL}" >> "$GITHUB_OUTPUT"
+  echo "asset-id=${ASSET_ID}" >> "$GITHUB_OUTPUT"
 fi
