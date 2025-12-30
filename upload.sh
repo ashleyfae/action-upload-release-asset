@@ -47,9 +47,11 @@ if [[ -n "$EXISTING_ASSET" ]]; then
   echo "Asset '${FILENAME}' already exists on this release. Skipping upload."
   ASSET_URL=$(echo "${EXISTING_ASSET}" | jq --raw-output '.url')
   ASSET_ID=$(echo "${EXISTING_ASSET}" | jq --raw-output '.id')
+  BROWSER_DOWNLOAD_URL=$(echo "${EXISTING_ASSET}" | jq --raw-output '.browser_download_url')
   echo "Using existing asset URL ${ASSET_URL}"
   echo "asset-url=${ASSET_URL}" >> "$GITHUB_OUTPUT"
   echo "asset-id=${ASSET_ID}" >> "$GITHUB_OUTPUT"
+  echo "browser-download-url=${BROWSER_DOWNLOAD_URL}" >> "$GITHUB_OUTPUT"
   exit 0
 fi
 
@@ -79,12 +81,15 @@ fi
 
 ASSET_URL=$(echo "${response_body}" | jq --raw-output '.url')
 ASSET_ID=$(echo "${response_body}" | jq --raw-output '.id')
+BROWSER_DOWNLOAD_URL=$(echo "${response_body}" | jq --raw-output '.browser_download_url')
 
 if [[ -z "$ASSET_URL" ]] || [[ "$ASSET_URL" == "null" ]]; then
   echo "No asset URL in response."
   exit 1
 else
   echo "Successfully uploaded asset ${ASSET_URL}"
+  echo "Browser download URL: ${BROWSER_DOWNLOAD_URL}"
   echo "asset-url=${ASSET_URL}" >> "$GITHUB_OUTPUT"
   echo "asset-id=${ASSET_ID}" >> "$GITHUB_OUTPUT"
+  echo "browser-download-url=${BROWSER_DOWNLOAD_URL}" >> "$GITHUB_OUTPUT"
 fi

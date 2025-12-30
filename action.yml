@@ -13,11 +13,14 @@ inputs:
     default: 'application/zip'
 outputs:
   asset-url:
-    description: 'URL to the newly created asset.'
+    description: 'API URL to GET the newly created asset.'
     value: ${{ steps.upload-asset.outputs.asset-url }}
   asset-id:
     description: 'ID of the newly created asset.'
     value: ${{ steps.upload-asset.outputs.asset-id }}
+  browser-download-url:
+    description: 'Browser download URL for the asset.'
+    value: ${{ steps.upload-asset.outputs.browser-download-url }}
 runs:
   using: 'composite'
   steps:

@@ -50,8 +50,11 @@ jobs:
   with:
     file: ./my-app.zip
 
-- name: Use asset URL
-  run: echo "Asset uploaded to ${{ steps.upload.outputs.asset-url }}"
+- name: Use asset URLs
+  run: |
+    echo "API URL: ${{ steps.upload.outputs.asset-url }}"
+    echo "Download URL: ${{ steps.upload.outputs.browser-download-url }}"
+    echo "Asset ID: ${{ steps.upload.outputs.asset-id }}"
 ```
 
 ## Inputs
@@ -65,8 +68,9 @@ jobs:
 
 | Output | Description |
 |--------|-------------|
-| `asset-url` | URL to the newly created asset |
+| `asset-url` | API URL to the newly created asset |
 | `asset-id` | ID of the newly created asset |
+| `browser-download-url` | Browser download URL for the asset |
 
 ## Requirements
 
