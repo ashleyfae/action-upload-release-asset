@@ -35,32 +35,56 @@ fi
 
 FILENAME=$(basename "$FILE")
 ENCODED_FILENAME=$(jq -rn --arg name "$FILENAME" '$name|@uri')
-UPLOAD_URL="https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets?name=${ENCODED_FILENAME}"
-echo "$UPLOAD_URL"
 
-response=$(
+# Check if an asset with this name already exists on the release
+echo "Checking for existing asset with name: ${FILENAME}"
+ASSETS_URL="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets"
+existing_assets=$(curl -sSL -H "${AUTH_HEADER}" "${ASSETS_URL}")
+
+EXISTING_ASSET=$(echo "${existing_assets}" | jq --raw-output --arg name "$FILENAME" '.[] | select(.name == $name)')
+
+if [[ -n "$EXISTING_ASSET" ]]; then
+  echo "Asset '${FILENAME}' already exists on this release. Skipping upload."
+  ASSET_URL=$(echo "${EXISTING_ASSET}" | jq --raw-output '.url')
+  ASSET_ID=$(echo "${EXISTING_ASSET}" | jq --raw-output '.id')
+  echo "Using existing asset URL ${ASSET_URL}"
+  echo "asset-url=${ASSET_URL}" >> "$GITHUB_OUTPUT"
+  echo "asset-id=${ASSET_ID}" >> "$GITHUB_OUTPUT"
+  exit 0
+fi
+
 # Upload the file
-curl \
-  -f \
-  -sSL \
+UPLOAD_URL="https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}/assets?name=${ENCODED_FILENAME}"
+echo "Uploading to: $UPLOAD_URL"
+
+response=$(curl -sSL -w "\n%{http_code}" \
   -XPOST \
   -H "${AUTH_HEADER}" \
   -H "${CONTENT_LENGTH_HEADER}" \
   -H "${CONTENT_TYPE_HEADER}" \
   --upload-file "${FILE}" \
-  "${UPLOAD_URL}"
-)
+  "${UPLOAD_URL}")
 
-echo "${response}"
+http_status=$(echo "${response}" | tail -n1)
+response_body=$(echo "${response}" | sed '$d')
 
-ASSET_URL=$(echo "${response}" | jq --raw-output '.url')
-ASSET_ID=$(echo "${response}" | jq --raw-output '.id')
+echo "Upload response (HTTP ${http_status}):"
+echo "${response_body}"
+
+if [[ "$http_status" -lt 200 ]] || [[ "$http_status" -ge 300 ]]; then
+  echo "Error: Upload failed with HTTP status ${http_status}"
+  echo "Response: ${response_body}"
+  exit 1
+fi
+
+ASSET_URL=$(echo "${response_body}" | jq --raw-output '.url')
+ASSET_ID=$(echo "${response_body}" | jq --raw-output '.id')
 
 if [[ -z "$ASSET_URL" ]] || [[ "$ASSET_URL" == "null" ]]; then
   echo "No asset URL in response."
   exit 1
 else
-  echo "Got asset URL ${ASSET_URL}"
+  echo "Successfully uploaded asset ${ASSET_URL}"
   echo "asset-url=${ASSET_URL}" >> "$GITHUB_OUTPUT"
   echo "asset-id=${ASSET_ID}" >> "$GITHUB_OUTPUT"
 fi
