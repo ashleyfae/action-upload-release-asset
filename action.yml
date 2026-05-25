@@ -11,6 +11,10 @@ inputs:
     description: 'Content type header for the uploaded file (e.g., application/zip, application/octet-stream, text/plain).'
     required: false
     default: 'application/zip'
+  release-tag:
+    description: 'Tag name to look up the release by when no release ID is present in the event (e.g. for workflow_dispatch triggers).'
+    required: false
+    default: ''
 outputs:
   asset-url:
     description: 'API URL to GET the newly created asset.'
@@ -29,6 +33,7 @@ runs:
       env:
         FILE: ${{ inputs.file }}
         FILE_TYPE: ${{ inputs.file-type }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
         GITHUB_TOKEN: ${{ github.token }}
       shell: bash
       run: ${{ github.action_path }}/upload.sh

@@ -29,8 +29,20 @@ CONTENT_TYPE_HEADER="Content-Type: ${FILE_TYPE}"
 # Build the Upload URL from the various pieces
 RELEASE_ID=$(jq --raw-output '.release.id // empty' "$GITHUB_EVENT_PATH")
 if [[ -z "${RELEASE_ID}" ]] || [[ "${RELEASE_ID}" == "null" ]]; then
-  echo "There was no release ID in the GitHub event. Are you using the release event type?"
-  exit 1
+  if [[ -z "${RELEASE_TAG}" ]]; then
+    echo "There was no release ID in the GitHub event and no release-tag input was provided."
+    exit 1
+  fi
+  echo "No release ID in event payload; looking up release by tag '${RELEASE_TAG}'."
+  tag_response=$(curl -sSL -H "${AUTH_HEADER}" \
+    "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}")
+  RELEASE_ID=$(echo "${tag_response}" | jq --raw-output '.id // empty')
+  if [[ -z "${RELEASE_ID}" ]] || [[ "${RELEASE_ID}" == "null" ]]; then
+    echo "Could not find a release for tag '${RELEASE_TAG}'."
+    echo "API response: ${tag_response}"
+    exit 1
+  fi
+  echo "Found release ID ${RELEASE_ID} for tag '${RELEASE_TAG}'."
 fi
 
 FILENAME=$(basename "$FILE")
